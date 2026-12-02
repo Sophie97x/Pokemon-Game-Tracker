@@ -8,6 +8,7 @@ RUN npm ci
 
 COPY . .
 
+ENV API_HOST=0.0.0.0
 EXPOSE 5000
 
 CMD ["npm", "run", "dev"]

@@ -8,6 +8,15 @@ require('dotenv').config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const API_HOST = process.env.API_HOST || '127.0.0.1';
+const allowedOrigins = new Set(
+  (process.env.API_ALLOWED_ORIGINS || 'http://localhost:3000,http://127.0.0.1:3000')
+    .split(',').map(origin => origin.trim()).filter(Boolean),
+);
+const allowedHosts = new Set(
+  (process.env.API_ALLOWED_HOSTS || `localhost:${PORT},127.0.0.1:${PORT}`)
+    .split(',').map(host => host.trim().toLowerCase()).filter(Boolean),
+);
 const REQUEST_BODY_LIMIT = '100kb';
 const UPLOAD_LIMITS = {
   fileSize: 10 * 1024 * 1024,
@@ -37,7 +46,15 @@ if (trustedProxies.length > 0) {
   app.set('trust proxy', trustedProxies);
 }
 
-app.use(cors());
+app.use((req, res, next) => {
+  const host = req.get('Host')?.toLowerCase();
+  const origin = req.get('Origin');
+  if (!allowedHosts.has(host) || (origin && !allowedOrigins.has(origin))) {
+    return res.status(403).json({ error: 'Request host or origin is not allowed' });
+  }
+  return next();
+});
+app.use(cors({ origin: (origin, callback) => callback(null, allowedOrigins.has(origin)) }));
 app.use('/api', rateLimit({
   windowMs: rateLimitWindowMs,
   limit: rateLimitMax,
@@ -993,8 +1010,8 @@ app.use((err, req, res, next) => {
 
 // Start server
 if (require.main === module) {
-  app.listen(PORT, () => {
-    console.log(`Pokemon Tracker API listening on port ${PORT}`);
+  app.listen(PORT, API_HOST, () => {
+    console.log(`Pokemon Tracker API listening on ${API_HOST}:${PORT}`);
   });
 }
 
