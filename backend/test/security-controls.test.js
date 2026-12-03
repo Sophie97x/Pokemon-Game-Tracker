@@ -13,7 +13,7 @@ const request = (server, { method = 'GET', path, headers = {}, body } = {}) => n
     port: server.address().port,
     method,
     path,
-    headers,
+    headers: { host: '127.0.0.1:5000', ...headers },
   }, (res) => {
     let data = '';
     res.on('data', chunk => { data += chunk; });
@@ -35,6 +35,25 @@ test.before(async () => {
 test.after(async () => {
   await new Promise((resolve) => server.close(resolve));
   await pool.end();
+});
+
+test('serves the local frontend and limits the API to configured hosts and origins', async () => {
+  const local = await request(server, {
+    method: 'OPTIONS', path: '/api/health',
+    headers: { origin: 'http://localhost:3000', 'access-control-request-method': 'GET' },
+  });
+  assert.equal(local.statusCode, 204);
+  assert.equal(local.headers['access-control-allow-origin'], 'http://localhost:3000');
+
+  const unexpectedOrigin = await request(server, {
+    path: '/api/health', headers: { origin: 'http://example.test' },
+  });
+  assert.equal(unexpectedOrigin.statusCode, 403);
+
+  const unexpectedHost = await request(server, {
+    path: '/api/health', headers: { host: 'example.test' },
+  });
+  assert.equal(unexpectedHost.statusCode, 403);
 });
 
 test('rejects oversized bodies, constrained multipart uploads, and excess API requests', async () => {

@@ -30,6 +30,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the ignored .env file}
       DB_NAME: pokemon_tracker
       PORT: 5000
+      API_HOST: 0.0.0.0
     ports:
       - "127.0.0.1:5000:5000"
     depends_on:
